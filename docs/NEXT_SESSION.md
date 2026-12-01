@@ -1,5 +1,38 @@
 # MESHing — stato di consegna (5 novembre 2026)
 
+## Aggiornamento locale: candidata 3.0.21 e regressione completata
+
+- Richiesta utente: eliminare la normalizzazione globale delle unita' e il
+  recupero automatico delle intestazioni vuote; conservare le altre protezioni.
+  Le chiavi vuote ora bloccano il preflight, senza inventare i campi.
+- Poiche' su SAP2000 28.0 beta la tabella temperatura puo' usare l'unita' del
+  database mentre `AreaObj.SetMatTemp` usa l'unita' corrente, il ripristino
+  mantiene una conversione mirata. Sulla DLL del pacchetto, prova reale con
+  unita' correnti Fahrenheit/database Celsius **PASS sia su SAP 27.1 sia su
+  SAP 28.0**: 26,5 °F ripristinati. Prove isolate: import array triangoli
+  e poligoni continua a segnalare errori per celle vuote; padding e CSV
+  rimangono necessari. La V28 puo' ignorare la riassegnazione della procedura
+  di progetto pur segnalando zero errori.
+- Candidata locale `artifacts/candidate-v3.0.21/` con dieci asset; ZIP
+  `MESHing-3.0.21.zip` SHA-256
+  `a991718aea23f397a9331330296a33373e1be61f534ad886bb5f9456b35eeac9`;
+  DLL del pacchetto/installata SHA-256
+  `23c61320ea948bdcf76c8a6a7756ed202372565b60c37e2f27f8331789d19bc0`.
+  Pacchetto, ZIP, help, upgrade simulato, conversione e menu host verificati;
+  test Python 35 PASS/1 skip. La 3.0.21 e' installata localmente; rollback
+  3.0.20 in `%TEMP%\opencode\meshing-before-3.0.21-7647788867194f67a5c5e4ec9b83cf76`.
+- Completata la regressione con **barriera di nove host**
+  (3 SAP2000 27.1, 3 SAP2000 28.0 beta, 3 CSiBridge 27.1): **36/36 Apply
+  e 36/36 Undo per ciascun host, 216/216 PASS**. Coordinatore e risultati:
+  `%TEMP%\opencode\meshing-3021-nine-host-matrix\run-nine-hosts.ps1`.
+  I log registrano `NINE_HOSTS_READY` in entrambe le fasi e `FULL_MATRIX_PASS`.
+  Riepiloghi SAP, conteggi Bridge e 10 checksum verificati anche separatamente.
+  La fase Undo era gia' iniziata quando l'utente ha chiarito che, nelle
+  successive regressioni, e' sufficiente verificarla con pochi casi mirati.
+- La pubblicazione non e' stata eseguita. L'utente intende decidere domani
+  dopo esito verde, senza ripetere prove: preservare esattamente gli asset
+  testati e segnalare eventuali lacune/fallimenti anziche' pubblicare.
+
 Leggere questo file all'inizio della prossima sessione; verificare sempre lo
 stato corrente di Git/GitHub prima di agire, perché può essere cambiato.
 
