@@ -20,18 +20,66 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+#if NET8_0_OR_GREATER
+using System.Text.Json;
+#else
 using System.Web.Script.Serialization;
+#endif
 using CSiAPIv1;
 
 namespace SapQuadTransitionPlugin
 {
+#if NET8_0_OR_GREATER
+    internal sealed class JavaScriptSerializer
+    {
+        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions {
+            IncludeFields = true, PropertyNameCaseInsensitive = true };
+        public string Serialize(object value) => JsonSerializer.Serialize(value, Options);
+        public T Deserialize<T>(string text)
+        {
+            try
+            {
+                if (typeof(T) != typeof(Dictionary<string, object>)) return JsonSerializer.Deserialize<T>(text, Options);
+                using (var doc = JsonDocument.Parse(text)) return (T)Materialize(doc.RootElement);
+            }
+            catch (JsonException ex) { throw new ArgumentException("Invalid JSON.", ex); }
+        }
+        private static object Materialize(JsonElement e)
+        {
+            switch (e.ValueKind)
+            {
+                case JsonValueKind.Object: return e.EnumerateObject().ToDictionary(p => p.Name, p => Materialize(p.Value));
+                case JsonValueKind.Array: return e.EnumerateArray().Select(Materialize).ToArray();
+                case JsonValueKind.String: return e.GetString();
+                case JsonValueKind.True: return true;
+                case JsonValueKind.False: return false;
+                case JsonValueKind.Number: return e.GetDouble();
+                default: return null;
+            }
+        }
+    }
+    [ComVisible(false)]
+#else
     [ComVisible(true)]
     [Guid("D64E6254-E9B2-46C8-8C0E-C8A5C78D94AA")]
     [ProgId("SapQuadTransitionPlugin.cPlugin")]
     [ClassInterface(ClassInterfaceType.None)]
+#endif
     public class cPlugin : cPluginContract
     {
         private const double Tolerance = 1e-7;
+        internal static string PackageDirectory
+        {
+            get
+            {
+                string directory = Path.GetDirectoryName(typeof(cPlugin).Assembly.Location);
+#if NET8_0_OR_GREATER
+                return Path.GetDirectoryName(directory); // plugin-net8 is directly inside the package.
+#else
+                return directory;
+#endif
+            }
+        }
         private const int PointObjectType = 1;
         private const int FrameObjectType = 2;
         private const int CableObjectType = 3;
@@ -39,7 +87,7 @@ namespace SapQuadTransitionPlugin
         private const int AreaObjectType = 5;
         private const int SolidObjectType = 6;
         private const int LinkObjectType = 7;
-        private const string PluginVersion = "3.0.21";
+        private const string PluginVersion = "3.0.22";
         private const string WindowTitle = "MESHing " + PluginVersion;
         private const string UpdateManifestUrl = "https://api.github.com/repos/leonardobandini/MESHing/releases/latest";
         private const string LatestDownloadUrl = "https://github.com/leonardobandini/MESHing/releases/latest/download/MESHing-latest.zip";
@@ -169,7 +217,7 @@ namespace SapQuadTransitionPlugin
 
         private static string HelpPath(bool italian)
         {
-            return Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
+            return Path.Combine(PackageDirectory,
                 "docs", "help-gmsh-v2", italian ? "index-it.html" : "index-en.html");
         }
 
@@ -190,7 +238,7 @@ namespace SapQuadTransitionPlugin
 
         private static void ApplyPluginIcon(Form form)
         {
-            string path = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
+            string path = Path.Combine(PackageDirectory,
                 "img", "quad-mesher.ico");
             if (!File.Exists(path)) return;
             using (var image = new Icon(path)) form.Icon = (Icon)image.Clone();
@@ -4301,7 +4349,15 @@ namespace SapQuadTransitionPlugin
         private static string MeshElementSignature(IEnumerable<double[]> points)
         {
             return string.Join("|", points.Select(point => string.Join(":", point.Select(value =>
-                Math.Round(value, 8).ToString("R", CultureInfo.InvariantCulture)))).OrderBy(value => value));
+                CoordinateSignature(value)))).OrderBy(value => value));
+        }
+
+        private static string CoordinateSignature(double value)
+        {
+            double rounded = Math.Round(value, 8);
+            // Modern .NET formats IEEE negative zero as "-0"; reflection across
+            // an axis must give the same geometric key from either side of zero.
+            return rounded == 0 ? "0" : rounded.ToString("R", CultureInfo.InvariantCulture);
         }
 
         private static double[] ReflectPoint3D(double[] point, double[] center, double[] direction)
@@ -4419,7 +4475,7 @@ namespace SapQuadTransitionPlugin
             string denseBoundaries)
         {
             dialog.ThrowIfCancellationRequested();
-            string pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            string pluginDirectory = PackageDirectory;
             string script = Path.Combine(pluginDirectory, scriptName);
             string backend = Path.Combine(pluginDirectory, "mesher", "SapQuadMesherBackend.exe");
             if (!File.Exists(script)) throw new FileNotFoundException("Mesh script not found.", script);
@@ -8014,7 +8070,7 @@ namespace SapQuadTransitionPlugin
         {
             form.Controls.Add(new Panel { Left = 20, Top = top, Width = width - 40, Height = 1, BackColor = UiBorder });
             int textTop = top + (form.ClientSize.Height - top - 36) / 2;
-            string logoPath = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "img", "logo.png");
+            string logoPath = Path.Combine(PackageDirectory, "img", "logo.png");
             if (File.Exists(logoPath))
             {
                 var logo = new PictureBox
@@ -8056,7 +8112,7 @@ namespace SapQuadTransitionPlugin
             };
             licenseLink.LinkClicked += delegate
             {
-                string root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+                string root = PackageDirectory;
                 ShowHostModal(form.Handle, interactiveDialog == null ? Process.GetCurrentProcess().MainWindowHandle :
                     interactiveDialog.HostWindow,
                     () => MessageBox.Show(form,
@@ -9480,7 +9536,7 @@ namespace SapQuadTransitionPlugin
                 verifiedExamples.Cursor = Cursors.Hand;
                 verifiedExamples.LinkClicked += delegate
                 {
-                    string report = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
+                    string report = Path.Combine(PackageDirectory,
                         "docs", "SAP2000-Quad-Mesher-Atomic-Examples.pdf");
                     if (!File.Exists(report))
                     {

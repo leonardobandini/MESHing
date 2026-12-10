@@ -2,6 +2,8 @@
   <!-- Release build: Gmsh V2 uses the existing V1 COM identity and Tools entry. -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
+    <TargetFramework Condition="'$(DirectPlugin)' == 'true'">net8.0-windows</TargetFramework>
+    <UseWindowsForms Condition="'$(DirectPlugin)' == 'true'">true</UseWindowsForms>
     <OutputType>Library</OutputType>
     <PlatformTarget>x64</PlatformTarget>
     <LangVersion>7.3</LangVersion>
@@ -12,8 +14,8 @@
     <RootNamespace>SapQuadTransitionPlugin</RootNamespace>
     <DefineConstants>$(DefineConstants);GMSH_V2;GMSH_V2_REPLACE_V1</DefineConstants>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <Version>3.0.21</Version>
-    <FileVersion>3.0.21.0</FileVersion>
+    <Version>3.0.22</Version>
+    <FileVersion>3.0.22.0</FileVersion>
     <CSiApiPath Condition="'$(CSiApiPath)' == '' and Exists('$(Sap2000InstallDir)\CSiAPIv1.dll')">$(Sap2000InstallDir)\CSiAPIv1.dll</CSiApiPath>
     <CSiApiPath Condition="'$(CSiApiPath)' == '' and Exists('$(CSiBridgeInstallDir)\CSiAPIv1.dll')">$(CSiBridgeInstallDir)\CSiAPIv1.dll</CSiApiPath>
     <CSiApiPath Condition="'$(CSiApiPath)' == ''">$(CSiBridgeInstallDir)\CSiAPIv1.dll</CSiApiPath>
@@ -24,6 +26,8 @@
     <Compile Include="ModelCsvSnapshot.cs" />
     <Compile Include="DiskModelCheckpoint.cs" />
     <Reference Include="CSiAPIv1"><HintPath>$(CSiApiPath)</HintPath><EmbedInteropTypes>false</EmbedInteropTypes><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(DirectPlugin)' != 'true'">
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Web.Extensions" />

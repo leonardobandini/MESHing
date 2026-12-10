@@ -80,7 +80,11 @@ try{
             [xml]$entries=$settings.Settings.PlugIn
             $plugin=@($entries.ArrayOfString.string|ForEach-Object {
                 [xml]$record=$_.TrimStart([char]0xfeff,[char]' ',[char]13,[char]10)
-                if($record.PlugIn.m_name -eq 'SapQuadTransitionPlugin'){$record.PlugIn.m_Text}
+                if($record.PlugIn.m_name -eq 'SapQuadTransitionPlugin'){
+                    $expected = Join-Path $env:LOCALAPPDATA 'Programs\SAP2000QuadMesher\plugin-net8\SapQuadTransitionPlugin.dll'
+                    if($record.PlugIn.m_Path -ne $expected){throw "Wrong plugin path for $product $version"}
+                    $record.PlugIn.m_Text
+                }
             })
             if($plugin.Count -ne 1 -or $plugin[0] -ne 'MESHing'){
                 throw "Missing $product $version settings menu."

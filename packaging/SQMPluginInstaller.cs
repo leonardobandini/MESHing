@@ -238,7 +238,7 @@ internal static class SQMPluginInstaller
     {
         foreach (string file in new[] { DllName,
 #if GMSH_V2
-            "install_MESHing.cmd", "uninstall_MESHing.cmd",
+            "install_MESHing.cmd", "uninstall_MESHing.cmd", "plugin-net8\\" + DllName,
 #else
             "install_plugin.cmd", "uninstall_plugin.cmd",
 #endif
@@ -326,10 +326,15 @@ internal static class SQMPluginInstaller
             Phase("already-installed");
             if (register)
             {
+#if !GMSH_V2
                 Phase("registration");
                 Register(Path.Combine(root, DllName));
+#endif
                 Phase("menus");
                 ConfigureHostMenus();
+#if GMSH_V2
+                RetireOwnedRegistration(root);
+#endif
             }
             return;
         }
@@ -363,8 +368,10 @@ internal static class SQMPluginInstaller
             else { MoveDirectory(staging, root); movedNew = true; }
             if (register)
             {
+#if !GMSH_V2
                 Phase("registration");
                 Register(Path.Combine(root, DllName));
+#endif
             }
         }
         catch
@@ -372,6 +379,7 @@ internal static class SQMPluginInstaller
             if (movedNew) Directory.Delete(root, true);
             if (movedOld) MoveDirectory(backup, root);
             if (copiedOverOld) CopyDirectory(backup, root, true);
+#if !GMSH_V2
             if (register)
             {
                 Unregister();
@@ -382,6 +390,7 @@ internal static class SQMPluginInstaller
                         Register(oldUri.LocalPath);
                 }
             }
+#endif
             throw;
         }
         finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
@@ -395,6 +404,9 @@ internal static class SQMPluginInstaller
         {
             Phase("menus");
             ConfigureHostMenus();
+#if GMSH_V2
+            RetireOwnedRegistration(root);
+#endif
             string legacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Programs", "SQM_Plugin");
             if (Directory.Exists(legacy) && string.Equals(oldCodeBase,
@@ -576,7 +588,7 @@ internal static class SQMPluginInstaller
         return contents.Substring(0, section.Index) + updated + contents.Substring(section.Index + section.Length);
     }
 
-    private static byte[] UpdatedSettings(byte[] original, out bool changed)
+    private static byte[] UpdatedSettings(byte[] original, string directPath, out bool changed)
     {
         var settings = new XmlDocument { PreserveWhitespace = true };
         using (var stream = new MemoryStream(original)) settings.Load(stream);
@@ -608,6 +620,12 @@ internal static class SQMPluginInstaller
             XmlNode name = record.SelectSingleNode("/PlugIn/m_name");
             if (name == null) throw new InvalidDataException("SAP2000 plugin entry has no m_name.");
             if (!string.Equals(name.InnerText, MenuName, StringComparison.OrdinalIgnoreCase)) continue;
+            if (directPath != null)
+            {
+                var path = record.SelectSingleNode("/PlugIn/m_Path") ??
+                    record.DocumentElement.AppendChild(record.CreateElement("m_Path"));
+                if (path.InnerText != directPath) { path.InnerText = directPath; changed = true; }
+            }
             XmlNode hidden = record.SelectSingleNode("/PlugIn/m_Hide");
             if (hidden == null)
             {
@@ -637,7 +655,8 @@ internal static class SQMPluginInstaller
         XmlElement newItem = entries.CreateElement("string");
         newItem.InnerText = "\ufeff<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<PlugIn><ClassID>S_PlugIn</ClassID><ClassVersion>2</ClassVersion>" +
-            "<m_name>" + MenuName + "</m_name><m_Path /><m_Text>" + MenuText +
+            "<m_name>" + MenuName + "</m_name>" + (directPath == null ? "<m_Path />" :
+                "<m_Path>" + System.Security.SecurityElement.Escape(directPath) + "</m_Path>") + "<m_Text>" + MenuText +
             "</m_Text><m_found>false</m_found><m_Info /><m_Hide>false</m_Hide></PlugIn>";
         root.AppendChild(newItem);
         changed = true;
@@ -685,7 +704,12 @@ internal static class SQMPluginInstaller
         string iniText = iniEncoding.GetString(iniOriginal);
         bool iniChanged, settingsChanged;
         string iniUpdated = AddIniMenuEntry(iniText, out iniChanged);
-        byte[] settingsUpdated = UpdatedSettings(settingsOriginal, out settingsChanged);
+        string directPath = null;
+#if GMSH_V2
+        directPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Programs", "SAP2000QuadMesher", "plugin-net8", DllName);
+#endif
+        byte[] settingsUpdated = UpdatedSettings(settingsOriginal, directPath, out settingsChanged);
         if (!iniChanged && !settingsChanged)
         {
             Console.WriteLine(host + " Tools plugin menu already contains " + MenuName + " (" + MenuText + ").");
@@ -744,6 +768,7 @@ internal static class SQMPluginInstaller
             return key == null ? null : key.GetValue("CodeBase") as string;
     }
 
+#if !GMSH_V2
     private static void Register(string dll)
     {
         AssemblyName assembly = AssemblyName.GetAssemblyName(dll);
@@ -775,6 +800,7 @@ internal static class SQMPluginInstaller
         key.SetValue("CodeBase", codeBase);
     }
 
+#endif
     private static void Unregister()
     {
         Registry.CurrentUser.DeleteSubKeyTree(ClassKey, false);
@@ -782,6 +808,14 @@ internal static class SQMPluginInstaller
     }
 
 #if GMSH_V2
+    private static void RetireOwnedRegistration(string root)
+    {
+        string actual = RegisteredCodeBase();
+        foreach (var dir in new[] {root, Path.Combine(Path.GetDirectoryName(root), "SQM_Plugin")})
+            if (string.Equals(actual, new Uri(Path.Combine(dir, DllName)).AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            { Unregister(); break; }
+    }
+
     private static void RetirePreviewRegistration()
     {
         const string previewGuid = "{724078D7-35A4-4D91-A181-2B55F42FD39B}";

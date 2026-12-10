@@ -30,6 +30,9 @@ try {
     # Avoid embedding this machine's absolute PDB path in distributed binaries.
     & dotnet build (Join-Path $root 'SapQuadTransitionPlugin\SapGmshReplacement.csproj') -c Release --no-incremental -p:DebugType=none -p:DebugSymbols=false -o $pluginBuild
     if ($LASTEXITCODE -ne 0) { throw 'V2 replacement plugin build failed.' }
+    $directBuild = Join-Path $build 'direct'
+    & dotnet build (Join-Path $root 'SapQuadTransitionPlugin\SapGmshReplacement.csproj') -c Release -p:DirectPlugin=true -p:DebugType=none -p:DebugSymbols=false -o $directBuild
+    if ($LASTEXITCODE -ne 0) { throw 'SAP2000 direct plugin build failed.' }
     & dotnet build (Join-Path $root 'packaging\SQMV2Installer.csproj') -c Release --no-incremental -p:DebugType=none -p:DebugSymbols=false -o $installerBuild
     if ($LASTEXITCODE -ne 0) { throw 'V2 installer build failed.' }
     & dotnet build (Join-Path $root 'packaging\MESHingSetup.csproj') -c Release --no-incremental -p:DebugType=none -p:DebugSymbols=false -o $setupBuild
@@ -46,6 +49,10 @@ try {
     if ($sourceHash -ne 'be3f66f225d27ba9fa014f07e83169285da8a051b0e8ab7103d88066b39bdd3e') { throw 'Gmsh source hash mismatch.' }
     if (Test-Path -LiteralPath $stage) { throw "Release destination already exists: $stage" }
     New-Item -ItemType Directory -Path $stage | Out-Null
+    $direct = New-Item -ItemType Directory -Path (Join-Path $stage 'plugin-net8')
+    foreach ($asset in @('SapQuadTransitionPlugin.dll','SapQuadTransitionPlugin.deps.json')) {
+        Copy-Item -LiteralPath (Join-Path $directBuild $asset) -Destination $direct.FullName
+    }
     foreach ($name in @('SapQuadTransitionPlugin.dll','sap_gmsh_mesher.py')) {
         Copy-Item -LiteralPath (Join-Path $pluginBuild $name) -Destination $stage
     }

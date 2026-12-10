@@ -1,6 +1,6 @@
 # MESHing 3.0.18 — SAP2000 e CSiBridge
 
-MESHing suddivide aree selezionate in elementi shell prevalentemente quadrangolari con Gmsh. La voce del menu è **Tools → MESHing**. Il nome tecnico della DLL e l'identità COM restano compatibili con le installazioni esistenti.
+MESHing suddivide aree selezionate in elementi shell prevalentemente quadrangolari con Gmsh. Su SAP2000 e CSiBridge il menu **Tools → MESHing** carica direttamente `plugin-net8\SapQuadTransitionPlugin.dll`. Il setup aggiorna le voci esistenti senza registrare la DLL via COM.
 
 In questa versione il numero minimo di corde per i fori è 8 (minimo ammesso 8) e la larghezza O-grid predefinita è 0,5 diametri, misurata dal bordo del foro. Le corde sul foro aumentano soltanto se necessario per la dimensione massima della mesh sul foro o per allineare i bordi condivisi; gli strati radiali sono calcolati dalla corda effettiva. I lati esterni dell'O-grid possono superare la dimensione nominale. Le finestre delle impostazioni Gmsh rimangono davanti a MESHing e SAP2000; un nuovo Genera nella stessa sessione conserva i tracciati JSON precedenti.
 
